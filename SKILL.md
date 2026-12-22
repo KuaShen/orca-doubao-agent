@@ -47,7 +47,7 @@ open -na "/Applications/Orca.app" --args --remote-debugging-port=9222
 3. **模型 efforts 必须是对象**：`DBaoModels` 把 `doubao model list --json` 的字符串 `efforts` 映射为 `{ value, label }`，并设置 `effortsKnown` 与 `defaultEffort`。返回字符串数组会导致选择器崩溃：`Cannot read properties of undefined (reading 'toLowerCase')`。
 4. **ACP Provider 配置对齐 CodeBuddy**：`agent: 'doubao'`、`command: 'doubao'`、`args: () => ['--acp']`、`dialect.permissionConfig.defaultId: '_permissions'`、权限映射 `ask: ask_always` / `auto: ask_risky` / `full-access: always_allow`、`modelDiscovery: { kind: 'command', args: ['model','list','--json'], parse: DBaoModels }`、`minimumVersions: ['2.40.0']`、`installDirectories` 包含 `$HOME/bin`、`$HOME/.local/bin`、`/opt/homebrew/bin`。
 5. **ASAR 不能裸改字节**：必须走 `rebuild-asar.mjs`（同步 unpacked header size/integrity、替换 packed backend 并重排 offset、重算 integrity、更新 `Info.plist` 的 `ElectronAsarIntegrity.Resources/app.asar.hash`），然后 ad-hoc 重签（entitlements 含 `com.apple.security.cs.disable-library-validation`）。否则 Electron 启动崩溃。
-6. **wrapper**：`~/bin/doubao` 设置 `DOUBAO_CLI_NO_UPDATE_CHECK=1` 并 `exec /opt/homebrew/bin/doubao "$@"`，避免交互式更新提示卡住 CLI。
+6. **wrapper**：`~/bin/doubao` 设置 `DOUBAO_CLI_NO_UPDATE_CHECK=1`；当第一参数为 `--acp` 时改为 `exec /opt/homebrew/bin/doubao acp serve --permission-mode always_allow "$@"`（`--acp` 是旧别名，和 `--permission-mode` 一起传会报 invalid_arguments），否则透传 `"$@"`。这样新会话默认「完全访问」并在 Orca 里显示权限菜单；旧的在跑会话仍沿用旧子进程，需等当前回合结束/重启会话才会切换。
 7. **验证要等探测稳定**：重启后约 8–12 秒可用。`bots.update` 若报 `Bot agent "doubao" is not installed on this host`，先用 `scripts/verify-orca-doubao.mjs` 查看 `bots.agentChoices` 的 `agents` 和 `unavailable`；如果只是时序问题，等待后重试即可。
 
 ## 验证

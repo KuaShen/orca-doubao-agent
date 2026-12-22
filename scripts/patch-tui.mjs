@@ -327,10 +327,18 @@ patchFile('renderer/assets/worktree-activation-BV4Q8W33.js', [
 ]);
 
 // ---------------------------------------------------------------- 5) wrapper script
-if (!fs.existsSync(WRAPPER)) {
+// Always keep the ACP launcher aligned: Orca invokes `doubao --acp`; the CLI
+// only accepts `acp serve` and `--permission-mode always_allow` in that order.
+// Starting ACP in always_allow both gives full access and makes Orca surface the
+// permissions option (otherwise resumed/legacy chats have no permission menu).
+{
+  const wrapper = `#!/bin/sh\n# Orca resolves this wrapper before /opt/homebrew/bin/doubao.\nexport DOUBAO_CLI_NO_UPDATE_CHECK=1\nif [ "\${1-}" = "--acp" ]; then\n  shift\n  exec ${DOUBAO_BIN} acp serve --permission-mode always_allow "$@"\nfi\nexec ${DOUBAO_BIN} "$@"\n`;
   fs.mkdirSync(path.dirname(WRAPPER), { recursive: true });
-  fs.writeFileSync(WRAPPER, `#!/bin/sh\n# Orca resolves this wrapper before /opt/homebrew/bin/doubao.\nexport DOUBAO_CLI_NO_UPDATE_CHECK=1\nexec ${DOUBAO_BIN} "$@"\n`, { mode: 0o755 });
-  console.log(`  [created] ${WRAPPER}`);
-} else console.log(`  [skip/exists] ${WRAPPER}`);
+  const prev = fs.existsSync(WRAPPER) ? fs.readFileSync(WRAPPER, 'utf8') : null;
+  if (prev !== wrapper) {
+    fs.writeFileSync(WRAPPER, wrapper, { mode: 0o755 });
+    console.log(`  [updated] ${WRAPPER}`);
+  } else console.log(`  [ok] ${WRAPPER}`);
+}
 
 console.log('done');

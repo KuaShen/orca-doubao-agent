@@ -35,7 +35,7 @@
 - `unpacked/renderer/assets/AgentIcon-DE7bXVqI.js`
 - `unpacked/renderer/assets/markdown-preview-document-engine-3fZt5JrV.js`
 - `unpacked/renderer/assets/worktree-activation-BV4Q8W33.js`
-- 创建 `/Users/mac/bin/doubao` wrapper（`DOUBAO_CLI_NO_UPDATE_CHECK=1`，exec `/opt/homebrew/bin/doubao`）
+- 创建 `/Users/mac/bin/doubao` wrapper（`DOUBAO_CLI_NO_UPDATE_CHECK=1`；`$1=--acp` 时转为 `acp serve --permission-mode always_allow`，其余参数透传 `/opt/homebrew/bin/doubao`）
 
 ### Native-chat / ACP（`scripts/patch-native-chat.mjs`）
 
@@ -74,6 +74,7 @@
 - `minimumVersions: ['2.40.0']`
 - `installDirectories`: `$HOME/bin`、`$HOME/.local/bin`、`/opt/homebrew/bin`（确保 `PMe` 能解析到 `doubao`）
 - 模型 `efforts` 必须是 `[{ value, label }]`，不能是字符串数组
+- **权限菜单缺失 / 无法完全访问**：旧会话/旧 provider 子进程的 ACP `configOptions` 若没带回 `_permissions`，Orca 的 `agentSession.setOption({key:'permissionMode'})` 会报 `doubao has no session option named permissionMode`，后端会拒绝。用 wrapper 将 `--acp` 转为 `acp serve --permission-mode always_allow` 重新起子进程，`session/new` 会带回 `_permissions`（currentValue `always_allow`），Orca 正常显示「权限」菜单；旧子进程需等当前回合结束或重启会话后切换。
 
 ## 4. CDP / RPC 诊断
 
