@@ -51,7 +51,9 @@
   - 新增 `DBaoAccount` / `DBao` ACP provider
   - `OZe` registry 追加 `DBao`
   - `F0n` 映射加 `doubao: 'doubao'`
-- packed `out/main/chunks/packed-backend-lazy-agents-BwUmfOFm.js`：`let d=e.wanted??\`ask\`` → `let d=e.wanted??(i===\`doubao\`?\`full-access\`:\`ask\`)`；否则旧会话/worker 记录缺 `permissionMode` 时会被 `setConfigOption` 覆盖成 `ask_always`
+- packed `out/main/chunks/packed-backend-lazy-agents-BwUmfOFm.js`：`let d=e.wanted??\`ask\`` → `let d=e.wanted??(typeof i==='string'&&i.toLowerCase()==='doubao'?\`full-access\`:\`ask\`)`；同时把 `reportedPermissionMode()` 的查找改为 `this.select(this.permissionCategory()) ?? this.idSelect(this.dialect.permissionConfig?.defaultId)`
+- packed `out/main/chunks/packed-backend-lazy-agent-session--ImT9xSp.js`：`Bn()` 对 `doubao` 返回 `t.permissionMode ?? 'full-access'`
+- unpacked `main/chunks/node-daemon-zod-isolated-njHYaiBH.js`：显示名 map 补 `doubao:'Doubao'`
 
 ### 打包与签名（`scripts/rebuild-asar.mjs` + `scripts/orca-entitlements-adhoc.plist`）
 
@@ -69,7 +71,7 @@
 `DBao` 必须与 CodeBuddy 的 ACP provider 形态一致，关键字段：
 
 - `agent: 'doubao'`、`command: 'doubao'`、`args: () => ['acp','serve','--permission-mode','always_allow']`（直接写参数，不依赖 `~/bin/doubao` 是否在 Orca 的 PATH 里）
-- `dialect: { permissionConfig: { defaultId: '_permissions' } }`
+- `dialect: { permissionConfig: { category: '_permissions', defaultId: '_permissions' } }`
 - `permissionModeConfig.values`: `ask -> ask_always`，`auto -> ask_risky`，`full-access -> always_allow`
 - `modelDiscovery`: `kind: 'command'`、`args: ['model', 'list', '--json']`、`parse: DBaoModels`
 - `minimumVersions: ['2.40.0']`
@@ -105,3 +107,16 @@ node "$SKILL/scripts/cdp-eval.mjs" /tmp/agent-choices.js
 - TUI 补丁备份：`~/orca/backups/Orca-1.4.318-patch-backup/`
 - native-chat 备份：`~/orca/backups/Orca-1.4.318-nativechat-backup/`
 - Orca 自动更新后文件 hash/名称会变，本技能的硬编码锚点和 chunk 文件名仅对 1.4.318 保证可直接运行；新版本需重新定位对应 bundle 与锚点，或回滚原版应用后重新适配。
+
+## 6. 豆包权限修复与 evict 循环（2026-12-23）
+
+症状：已改成 `always_allow` 后仍弹 Reject / Allow once；或修完默认值后重启出现 `agentSession.startup outcome:ready` 后立即 `provider-exit closeCause:evict`，每约 8 秒循环并在 UI 显示 `Doubao stopped before it finished starting`。
+
+根因与修复点：
+
+1. `doubao` 不在 `node-cli-zod-shared-*.js` 的 `Pa/Na` 模式表里，`i.wt('doubao')` 返回 null。`Bn()` 返回 null 导致记录里的 `permissionMode` 被忽略；`Gt/zn` 也返回 null。已在 `packed-backend-lazy-agent-session` 的 `Bn()` 对 `doubao` 特判（默认 `full-access`，否则保留 `t.permissionMode`）。
+2. 显示名 map 缺 `doubao`，`Ogt('doubao')` 返回 `undefined`，导致 `qr()` 里 `agentName === 'doubao'` 永远不成立；已在 `node-daemon-zod-isolated-njHYaiBH.js` 补 `doubao:'Doubao'`，并把 `qr()` 默认判断改为大小写兼容。
+3. 豆包 ACP `session/new` 的 `configOptions` 里 `_permissions` 没有 `category` 字段，而 `reportedPermissionMode(e)` 只调用 `select(permissionCategory())`（默认 `mode`）→ 永远返回 null；`preserveChild`/`immediatePermission` 判定 `runningPermissionMode !== full-access`，于是 ready 后立刻把子进程 evict 并循环。已在 `packed-backend-lazy-agents` 的 `reportedPermissionMode()` 加 defaultId 回退，并在 `DBao.dialect.permissionConfig` 补 `category: '_permissions'`。
+4. 关闭 Orca 后执行 `scripts/patch-native-chat.mjs` → `scripts/rebuild-asar.mjs` → `xattr -cr /Applications/Orca.app` → ad-hoc `codesign`；用干净环境启动（避免继承豆包 Office CLI 的 `DOUBAO_OFFICE_*`）：
+   `env -i HOME=... USER=... PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin TMPDIR=/tmp open -na /Applications/Orca.app --args --remote-debugging-port=9222`
+5. 验证：`agentSession.options` 返回 `current.permissionMode === 'full-access'` 且 `current.reportedPermissionMode === 'full-access'`；Composer 权限按钮 `aria-label='权限 完全访问'`，菜单可选「请求批准 / 替我批准 / 完全访问」；worker 长时间使用工具无新的权限卡，trace 中无 `agentSession.outgrown-child`、无 ready 后立刻 `evict`。

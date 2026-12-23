@@ -49,6 +49,7 @@ const unpackedFiles = [
   'main/chunks/node-cli-profile-startup-l1vExVHL.js',
   'main/chunks/node-cli-zod-shared-B5or9oIU.js',
   'main/chunks/node-daemon-scanner-shared-CY0cLRvM.js',
+  'main/chunks/node-daemon-zod-isolated-njHYaiBH.js',
   'main/chunks/node-workers-zod-startup-2N8sT8iO.js',
   'main/chunks/node-workers-zod-light-startup-BVDqm_c4.js',
   'renderer/assets/agent-catalog-DMRxt64K.js',
@@ -115,6 +116,7 @@ if (totalPackedOld !== dataSize) {
 const replacements = new Map([
   ['out/main/chunks/packed-backend-TDo1aHff.js', '/tmp/packed-backend-TDo1aHff.patched.js'],
   ['out/main/chunks/packed-backend-lazy-agents-BwUmfOFm.js', '/tmp/packed-backend-lazy-agents-BwUmfOFm.patched.js'],
+  ['out/main/chunks/packed-backend-lazy-agent-session--ImT9xSp.js', '/tmp/packed-backend-lazy-agent-session--ImT9xSp.patched.js'],
 ]);
 const replaced = new Set();
 const newChunks = [];
