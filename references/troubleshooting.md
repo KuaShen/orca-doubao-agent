@@ -67,14 +67,14 @@
 
 `DBao` 必须与 CodeBuddy 的 ACP provider 形态一致，关键字段：
 
-- `agent: 'doubao'`、`command: 'doubao'`、`args: () => ['--acp']`
+- `agent: 'doubao'`、`command: 'doubao'`、`args: () => ['acp','serve','--permission-mode','always_allow']`（直接写参数，不依赖 `~/bin/doubao` 是否在 Orca 的 PATH 里）
 - `dialect: { permissionConfig: { defaultId: '_permissions' } }`
 - `permissionModeConfig.values`: `ask -> ask_always`，`auto -> ask_risky`，`full-access -> always_allow`
 - `modelDiscovery`: `kind: 'command'`、`args: ['model', 'list', '--json']`、`parse: DBaoModels`
 - `minimumVersions: ['2.40.0']`
 - `installDirectories`: `$HOME/bin`、`$HOME/.local/bin`、`/opt/homebrew/bin`（确保 `PMe` 能解析到 `doubao`）
 - 模型 `efforts` 必须是 `[{ value, label }]`，不能是字符串数组
-- **权限菜单缺失 / 无法完全访问**：旧会话/旧 provider 子进程的 ACP `configOptions` 若没带回 `_permissions`，Orca 的 `agentSession.setOption({key:'permissionMode'})` 会报 `doubao has no session option named permissionMode`，后端会拒绝。用 wrapper 将 `--acp` 转为 `acp serve --permission-mode always_allow` 重新起子进程，`session/new` 会带回 `_permissions`（currentValue `always_allow`），Orca 正常显示「权限」菜单；旧子进程需等当前回合结束或重启会话后切换。
+- **权限菜单缺失 / 无法完全访问**：旧会话/旧 provider 子进程的 ACP `configOptions` 若没带回 `_permissions`，Orca 的 `agentSession.setOption({key:'permissionMode'})` 会报 `doubao has no session option named permissionMode`，后端会拒绝。Orca 可能直接解析到 `/opt/homebrew/bin/doubao` 而绕过 `~/bin/doubao` wrapper，所以 provider `DBao.args` 必须直接写成 `['acp','serve','--permission-mode','always_allow']`；`session/new` 会带回 `_permissions`（currentValue `always_allow`），Orca 正常显示「权限」菜单并默认完全访问；旧子进程需等当前回合结束或重启会话后切换。
 
 ## 4. CDP / RPC 诊断
 

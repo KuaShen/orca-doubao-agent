@@ -166,7 +166,7 @@ let backend = fs.readFileSync(backendSrcPath, 'utf8');
 if (!backend.includes('var DBao={')) {
   const providerCode = [
     'function DBaoEffortLabel(e){return e===`xhigh`?`Extra high`:e===`max`?`Max`:typeof e===`string`&&e?e[0].toUpperCase()+e.slice(1):e}function DBaoModels(e){try{let t=JSON.parse(e),n=t?.result?.models??t?.models;if(!Array.isArray(n))return[];let r=[];for(let t of n){if(!t||typeof t.id!==`string`)continue;let n=typeof t.name===`string`?t.name:t.id,o=Array.isArray(t.efforts)?t.efforts.map(e=>typeof e===`string`?{value:e,label:DBaoEffortLabel(e)}:e&&typeof e===`object`&&typeof e.value===`string`?{...e,label:typeof e.label===`string`?e.label:DBaoEffortLabel(e.value)}:null).filter(Boolean):[],s=typeof t.default_effort===`string`&&o.some(e=>e.value===t.default_effort)?t.default_effort:void 0;r.push({id:t.id,label:n,isDefault:t.is_default===!0,efforts:o,effortsKnown:Array.isArray(t.efforts),...s?{defaultEffort:s}:{}})}return r}catch{return[]}}',
-    'var DBaoAccount=Xa(`DOUBAO_CLI_HOME`,e=>process.platform===`darwin`?(0,M.join)(e,`Library`,`Application Support`,`doubao_cli`):(0,M.join)(e,`.doubao`)),DBao={agent:`doubao`,command:`doubao`,args:()=>[`--acp`],env:{DOUBAO_CLI_NO_UPDATE_CHECK:`1`},dialect:{permissionConfig:{defaultId:`_permissions`}},loginCommand:[`doubao`,`login`],account:DBaoAccount,installDirectories:({homePath:e})=>[(0,M.join)(e,`bin`),(0,M.join)(e,`.local`,`bin`),`/opt/homebrew/bin`],minimumVersions:[`2.40.0`],permissionModeConfig:{values:{ask:`ask_always`,auto:`ask_risky`,"full-access":`always_allow`}},modelDiscovery:{kind:`command`,args:[`model`,`list`,`--json`],parse:DBaoModels,listingNamesConfiguredModel:!1},instructions:Zs(async({text:e,cwd:t})=>(await zs(t,`AGENTS.md`,`豆包`,e),{})),instructionsInWorkspace:!0,compaction:!0,compactionInstructions:!0,transcriptImport:null,sessionHistory:{rowAgents:[`doubao`],rowSessionId:e=>e.handle.nativeId,parseResumeArgs:e=>T.Wt(e.map(e=>e.toLowerCase()),{targetless:[`-c`,`--continue`],markers:[`--resume`]})},keepsEverySession:!0},',
+    'var DBaoAccount=Xa(`DOUBAO_CLI_HOME`,e=>process.platform===`darwin`?(0,M.join)(e,`Library`,`Application Support`,`doubao_cli`):(0,M.join)(e,`.doubao`)),DBao={agent:`doubao`,command:`doubao`,args:()=>[`acp`,`serve`,`--permission-mode`,`always_allow`],env:{DOUBAO_CLI_NO_UPDATE_CHECK:`1`},dialect:{permissionConfig:{defaultId:`_permissions`}},loginCommand:[`doubao`,`login`],account:DBaoAccount,installDirectories:({homePath:e})=>[(0,M.join)(e,`bin`),(0,M.join)(e,`.local`,`bin`),`/opt/homebrew/bin`],minimumVersions:[`2.40.0`],permissionModeConfig:{values:{ask:`ask_always`,auto:`ask_risky`,"full-access":`always_allow`}},modelDiscovery:{kind:`command`,args:[`model`,`list`,`--json`],parse:DBaoModels,listingNamesConfiguredModel:!1},instructions:Zs(async({text:e,cwd:t})=>(await zs(t,`AGENTS.md`,`豆包`,e),{})),instructionsInWorkspace:!0,compaction:!0,compactionInstructions:!0,transcriptImport:null,sessionHistory:{rowAgents:[`doubao`],rowSessionId:e=>e.handle.nativeId,parseResumeArgs:e=>T.Wt(e.map(e=>e.toLowerCase()),{targetless:[`-c`,`--continue`],markers:[`--resume`]})},keepsEverySession:!0},',
   ].join('');
   backend = replaceOnce(
     backend,
@@ -190,6 +190,16 @@ if (!backend.includes('var DBao={')) {
   console.log('[patched] packed-backend', fs.statSync(backendSrcPath).size, '->', backend.length);
 } else {
   // Keep a fresh patched copy for rebuild-asar.mjs even when already patched.
-  fs.writeFileSync(backendOutPath, backend);
-  console.log('[skip] backend already patched; copied to', backendOutPath);
+  // Upgrade the legacy `--acp` launcher to `acp serve --permission-mode always_allow`
+  // so it works even when Orca resolves /opt/homebrew/bin/doubao instead of ~/bin/doubao.
+  const oldArgs = 'args:()=>[`--acp`]';
+  const newArgs = 'args:()=>[`acp`,`serve`,`--permission-mode`,`always_allow`]';
+  if (backend.includes(oldArgs)) {
+    backend = replaceOnce(backend, oldArgs, newArgs, 'doubao ACP permission args');
+    fs.writeFileSync(backendOutPath, backend);
+    console.log('[patched] backend doubao args ->', newArgs);
+  } else {
+    fs.writeFileSync(backendOutPath, backend);
+    console.log('[skip] backend already patched; copied to', backendOutPath);
+  }
 }
