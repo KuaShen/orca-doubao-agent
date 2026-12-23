@@ -112,16 +112,18 @@ if (totalPackedOld !== dataSize) {
   throw new Error(`packed size mismatch: ${totalPackedOld} != dataSize ${dataSize} (${packedEntries.length} entries)`);
 }
 
-const targetRel = 'out/main/chunks/packed-backend-TDo1aHff.js';
-const patchedBackend = fs.readFileSync('/tmp/packed-backend-TDo1aHff.patched.js');
+const replacements = new Map([
+  ['out/main/chunks/packed-backend-TDo1aHff.js', '/tmp/packed-backend-TDo1aHff.patched.js'],
+  ['out/main/chunks/packed-backend-lazy-agents-BwUmfOFm.js', '/tmp/packed-backend-lazy-agents-BwUmfOFm.patched.js'],
+]);
+const replaced = new Set();
 const newChunks = [];
 let newOffset = 0;
-let replaced = false;
 for (const entry of packedEntries) {
   let content;
-  if (entry.rel === targetRel) {
-    content = patchedBackend;
-    replaced = true;
+  if (replacements.has(entry.rel)) {
+    content = fs.readFileSync(replacements.get(entry.rel));
+    replaced.add(entry.rel);
     console.log('[packed] replace', entry.rel, entry.node.size, '->', content.length);
   } else {
     const start = Number(entry.node.offset);
@@ -129,11 +131,13 @@ for (const entry of packedEntries) {
   }
   entry.node.offset = String(newOffset);
   entry.node.size = content.length;
-  if (entry.rel === targetRel) entry.node.integrity = integrityOf(content);
+  if (replacements.has(entry.rel)) entry.node.integrity = integrityOf(content);
   newChunks.push(content);
   newOffset += content.length;
 }
-if (!replaced) throw new Error('target packed backend not found in ASAR header');
+for (const rel of replacements.keys()) {
+  if (!replaced.has(rel)) throw new Error(`${rel} packed backend not found in ASAR header`);
+}
 const newData = Buffer.concat(newChunks, newOffset);
 console.log('[packed] data', dataSize, '->', newData.length, 'delta', newData.length - dataSize);
 

@@ -203,3 +203,49 @@ if (!backend.includes('var DBao={')) {
     console.log('[skip] backend already patched; copied to', backendOutPath);
   }
 }
+
+// 7) Packed lazy-agents: default missing permissionMode to full-access for doubao.
+// Without this, legacy/worker doubao sessions with no stored permissionMode are
+// launched with `e.wanted ?? 'ask'`, overriding the CLI's always_allow default.
+{
+  function extractPackedEntry(rel, outPath) {
+    const fd = fs.openSync(ASAR, 'r');
+    try {
+      const head = Buffer.alloc(16);
+      fs.readSync(fd, head, 0, 16, 0);
+      const headerSize = head.readUInt32LE(4);
+      const jsonLen = head.readUInt32LE(12);
+      const jsonBuf = Buffer.alloc(jsonLen);
+      fs.readSync(fd, jsonBuf, 0, jsonLen, 16);
+      const header = JSON.parse(jsonBuf.toString('utf8'));
+      let node = header;
+      for (const seg of rel.split('/')) {
+        node = node?.files?.[seg];
+        if (!node) throw new Error(`${rel} entry not found in app.asar`);
+      }
+      const dataStart = 8 + headerSize;
+      const buf = Buffer.alloc(node.size);
+      fs.readSync(fd, buf, 0, node.size, dataStart + Number(node.offset));
+      fs.writeFileSync(outPath, buf);
+      console.log('[extract]', rel, '->', outPath, node.size);
+    } finally {
+      fs.closeSync(fd);
+    }
+  }
+  const lazySrc = '/tmp/packed-backend-lazy-agents-BwUmfOFm.js';
+  const lazyOut = '/tmp/packed-backend-lazy-agents-BwUmfOFm.patched.js';
+  if (!fs.existsSync(lazySrc)) extractPackedEntry('out/main/chunks/packed-backend-lazy-agents-BwUmfOFm.js', lazySrc);
+  let lazy = fs.readFileSync(lazySrc, 'utf8');
+  const oldDefault = 'let d=e.wanted??`ask`,f=t.permissionModes?.[d];';
+  const newDefault = 'let d=e.wanted??(i===`doubao`?`full-access`:`ask`),f=t.permissionModes?.[d];';
+  if (lazy.includes(oldDefault)) {
+    lazy = replaceOnce(lazy, oldDefault, newDefault, 'doubao default permission');
+    fs.writeFileSync(lazyOut, lazy);
+    console.log('[patched] lazy-agents doubao default permission -> full-access');
+  } else if (lazy.includes(newDefault)) {
+    fs.writeFileSync(lazyOut, lazy);
+    console.log('[skip] lazy-agents already patched; copied to', lazyOut);
+  } else {
+    throw new Error('lazy-agents permission default anchor not found');
+  }
+}

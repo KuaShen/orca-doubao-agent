@@ -51,6 +51,7 @@
   - 新增 `DBaoAccount` / `DBao` ACP provider
   - `OZe` registry 追加 `DBao`
   - `F0n` 映射加 `doubao: 'doubao'`
+- packed `out/main/chunks/packed-backend-lazy-agents-BwUmfOFm.js`：`let d=e.wanted??\`ask\`` → `let d=e.wanted??(i===\`doubao\`?\`full-access\`:\`ask\`)`；否则旧会话/worker 记录缺 `permissionMode` 时会被 `setConfigOption` 覆盖成 `ask_always`
 
 ### 打包与签名（`scripts/rebuild-asar.mjs` + `scripts/orca-entitlements-adhoc.plist`）
 
@@ -74,7 +75,7 @@
 - `minimumVersions: ['2.40.0']`
 - `installDirectories`: `$HOME/bin`、`$HOME/.local/bin`、`/opt/homebrew/bin`（确保 `PMe` 能解析到 `doubao`）
 - 模型 `efforts` 必须是 `[{ value, label }]`，不能是字符串数组
-- **权限菜单缺失 / 无法完全访问**：旧会话/旧 provider 子进程的 ACP `configOptions` 若没带回 `_permissions`，Orca 的 `agentSession.setOption({key:'permissionMode'})` 会报 `doubao has no session option named permissionMode`，后端会拒绝。Orca 可能直接解析到 `/opt/homebrew/bin/doubao` 而绕过 `~/bin/doubao` wrapper，所以 provider `DBao.args` 必须直接写成 `['acp','serve','--permission-mode','always_allow']`；`session/new` 会带回 `_permissions`（currentValue `always_allow`），Orca 正常显示「权限」菜单并默认完全访问；旧子进程需等当前回合结束或重启会话后切换。
+- **权限菜单缺失 / 无法完全访问**：旧会话/旧 provider 子进程的 ACP `configOptions` 若没带回 `_permissions`，Orca 的 `agentSession.setOption({key:'permissionMode'})` 会报 `doubao has no session option named permissionMode`，后端会拒绝。Orca 可能直接解析到 `/opt/homebrew/bin/doubao` 而绕过 `~/bin/doubao` wrapper，所以 provider `DBao.args` 必须直接写成 `['acp','serve','--permission-mode','always_allow']`；另外 Orca 会在启动时用 `e.wanted ?? 'ask'` 覆盖 CLI 默认，因此 `packed-backend-lazy-agents` 的默认值必须对 doubao 改为 `full-access`，并给已有 doubao 会话记录的 `permissionMode` 补 `full-access`。这样 `session/new` 会带回 `_permissions`（currentValue `always_allow`），Orca 正常显示「权限」菜单并默认完全访问；旧子进程需等当前回合结束或重启会话后切换。
 
 ## 4. CDP / RPC 诊断
 
